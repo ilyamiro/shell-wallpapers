@@ -33,16 +33,21 @@ jobs:
       - name: Package wallpapers
         run: |
           mkdir -p dist
+          find images -mindepth 1 -maxdepth 1 -type f \
+            \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.gif' -o -iname '*.webp' \) \
+            -printf '%P\n' \
+            | LC_ALL=C sort > dist/manifest.txt
           find images -mindepth 1 -maxdepth 1 -printf '%P\0' \
             | LC_ALL=C sort -z \
             | tar -C images --null -T - -cf - \
             | gzip -1 > dist/wallpapers.tar.gz
-          (cd dist && sha256sum wallpapers.tar.gz > SHA256SUMS)
+          (cd dist && sha256sum wallpapers.tar.gz manifest.txt > SHA256SUMS)
 
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.name }}
           files: |
             dist/wallpapers.tar.gz
+            dist/manifest.txt
             dist/SHA256SUMS
           generate_release_notes: true
