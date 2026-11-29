@@ -1,0 +1,48 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (defaults to vYYYY.MM.DD)
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve tag
+        id: tag
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          elif [ -n "${{ inputs.tag }}" ]; then
+            echo "name=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=v$(date -u +%Y.%m.%d)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Package wallpapers
+        run: |
+          mkdir -p dist
+          find images -mindepth 1 -maxdepth 1 -printf '%P\0' \
+            | LC_ALL=C sort -z \
+            | tar -C images --null -T - -cf - \
+            | gzip -1 > dist/wallpapers.tar.gz
+          (cd dist && sha256sum wallpapers.tar.gz > SHA256SUMS)
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.name }}
+          files: |
+            dist/wallpapers.tar.gz
+            dist/SHA256SUMS
+          generate_release_notes: true
